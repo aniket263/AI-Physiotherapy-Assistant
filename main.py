@@ -2,8 +2,8 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
-# Function to calculate angle
 def calculate_angle(a, b, c):
+
     a = np.array(a)
     b = np.array(b)
     c = np.array(c)
@@ -16,7 +16,7 @@ def calculate_angle(a, b, c):
         a[0] - b[0]
     )
 
-    angle = np.abs(radians * 180.0 / np.pi)
+    angle = np.abs(radians * 180 / np.pi)
 
     if angle > 180:
         angle = 360 - angle
@@ -24,22 +24,22 @@ def calculate_angle(a, b, c):
     return angle
 
 
-# MediaPipe Pose
 mp_pose = mp.solutions.pose
 mp_draw = mp.solutions.drawing_utils
 
 pose = mp_pose.Pose(
-    static_image_mode=False,
-    model_complexity=1,
-    smooth_landmarks=True,
     min_detection_confidence=0.5,
     min_tracking_confidence=0.5
 )
 
-# Webcam
+counter = 0
+stage = None
+advice = ""
+
 cap = cv2.VideoCapture(0)
 
 while True:
+
     success, frame = cap.read()
 
     if not success:
@@ -54,34 +54,20 @@ while True:
         landmarks = results.pose_landmarks.landmark
 
         try:
-            shoulder = [
-                landmarks[
-                    mp_pose.PoseLandmark.RIGHT_SHOULDER.value
-                ].x,
 
-                landmarks[
-                    mp_pose.PoseLandmark.RIGHT_SHOULDER.value
-                ].y
+            shoulder = [
+                landmarks[mp_pose.PoseLandmark.RIGHT_SHOULDER.value].x,
+                landmarks[mp_pose.PoseLandmark.RIGHT_SHOULDER.value].y
             ]
 
             elbow = [
-                landmarks[
-                    mp_pose.PoseLandmark.RIGHT_ELBOW.value
-                ].x,
-
-                landmarks[
-                    mp_pose.PoseLandmark.RIGHT_ELBOW.value
-                ].y
+                landmarks[mp_pose.PoseLandmark.RIGHT_ELBOW.value].x,
+                landmarks[mp_pose.PoseLandmark.RIGHT_ELBOW.value].y
             ]
 
             wrist = [
-                landmarks[
-                    mp_pose.PoseLandmark.RIGHT_WRIST.value
-                ].x,
-
-                landmarks[
-                    mp_pose.PoseLandmark.RIGHT_WRIST.value
-                ].y
+                landmarks[mp_pose.PoseLandmark.RIGHT_WRIST.value].x,
+                landmarks[mp_pose.PoseLandmark.RIGHT_WRIST.value].y
             ]
 
             angle = calculate_angle(
@@ -90,18 +76,65 @@ while True:
                 wrist
             )
 
+            if angle > 160:
+
+                stage = "Down"
+                advice = "Lower your arm slowly."
+
+            elif angle < 40 and stage == "Down":
+
+                stage = "Up"
+                counter += 1
+                advice = "Excellent curl motion."
+
+            else:
+
+                advice = "Keep moving smoothly."
+
+
             cv2.putText(
                 frame,
                 f"Elbow Angle: {int(angle)}",
-                (20, 50),
+                (20,50),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 1,
-                (0, 255, 0),
+                (0,255,0),
+                2
+            )
+
+            cv2.putText(
+                frame,
+                f"Reps: {counter}",
+                (20,100),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1,
+                (255,0,0),
+                2
+            )
+
+            cv2.putText(
+                frame,
+                f"Stage: {stage}",
+                (20,150),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1,
+                (0,0,255),
+                2
+            )
+
+            cv2.putText(
+                frame,
+                f"AI: {advice}",
+                (20,200),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (255,255,0),
                 2
             )
 
         except:
             pass
+
 
         mp_draw.draw_landmarks(
             frame,
@@ -109,13 +142,16 @@ while True:
             mp_pose.POSE_CONNECTIONS
         )
 
+
     cv2.imshow(
-        "AI Physiotherapy Assistant",
+        "AI Physiotherapy Assistant - Bicep Curl",
         frame
     )
 
+
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
+
 
 cap.release()
 cv2.destroyAllWindows()
